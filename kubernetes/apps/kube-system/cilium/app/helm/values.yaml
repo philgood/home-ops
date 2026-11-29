@@ -1,25 +1,21 @@
 ---
 autoDirectNodeRoutes: true
 bpf:
-  # hostLegacyRouting is load-bearing on Talos, not a leftover. Talos host DNS
-  # binds its resolver to 169.254.116.108/32 on lo, and Cilium's eBPF host
-  # routing makes pods unable to reach it, which breaks external DNS.
-  # Ref: https://github.com/siderolabs/talos/issues/10002 (closed as "not
-  # planned" -- the root cause is in Cilium, so this stays indefinitely).
+  # Ref: https://github.com/siderolabs/talos/issues/10002
+  # hostLegacyRouting is load-bearing, not a leftover. Talos host DNS binds its
+  # resolver to 169.254.116.108/32 on lo, and Cilium's eBPF host routing stops
+  # pods reaching it, which breaks external DNS. Closed upstream as "not
+  # planned" because the root cause is in Cilium, so this stays.
   hostLegacyRouting: true
-  # Do NOT set datapathMode: netkit. netkit requires eBPF host routing, so it
-  # conflicts with the line above. Cilium 1.18 accepted the pair and silently
-  # ran "Device Mode: netkit, Host: Legacy"; 1.20 rejects it at agent startup
-  # ("netkit devices cannot be used with --enable-host-legacy-routing=true")
-  # and the agent crash-loops. The chart's validate.yaml does NOT catch this,
-  # so `helm template` passes and it only fails on the node.
-  # Enabling netkit would mean dropping hostLegacyRouting and disabling Talos
-  # hostDNS forwardKubeDNSToHost -- a deliberate change, not a version bump.
+  # netkit requires eBPF host routing, so it contradicts the line above.
+  # Cilium 1.18 accepts the pair and runs "Device Mode: netkit, Host: Legacy";
+  # 1.20 rejects it at agent startup. This is why the chart is pinned to
+  # 1.18.6 -- see the comment on the OCIRepository for what 1.20 needs.
+  datapathMode: netkit
   masquerade: true
   preallocateMaps: true
-  # tproxy must stay off too: since 1.20 the chart rejects it alongside
-  # netkit, and it only affects L7 policy enforcement via Envoy. There are no
-  # CiliumNetworkPolicies here and cilium's gatewayAPI is disabled.
+  # tproxy is also rejected alongside netkit from 1.20 onward.
+  tproxy: true
 bpfClockProbe: true
 bgpControlPlane:
     enabled: true

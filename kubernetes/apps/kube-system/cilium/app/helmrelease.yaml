@@ -10,7 +10,15 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 1.20.5
+    # Pinned: 1.20 refuses netkit alongside bpf.hostLegacyRouting, and
+    # hostLegacyRouting cannot be dropped without also turning off Talos
+    # hostDNS forwardKubeDNSToHost. Worse, switching off netkit is not an
+    # in-place change: the agent refuses to start while any endpoint on the
+    # node still has a netkit device ("Cannot start cilium-agent with
+    # datapath-mode=veth: detected N existing endpoint(s)"), so every pod on
+    # every node has to be recreated. A 1.20 upgrade therefore needs a
+    # node-by-node drain, not a version bump. See philgood/home-ops#2205.
+    tag: 1.18.6
   url: oci://quay.io/cilium/charts/cilium
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
