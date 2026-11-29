@@ -1,15 +1,15 @@
 ---
 autoDirectNodeRoutes: true
 bpf:
-  masquerade: true
-  #masquerade: true
   # Ref: https://github.com/siderolabs/talos/issues/10002
   hostLegacyRouting: true
-  #hostLegacyRouting: true
   datapathMode: netkit
   masquerade: true
   preallocateMaps: true
-  tproxy: true
+  # tproxy must stay off: since 1.20 the chart rejects it alongside
+  # datapathMode=netkit (templates/validate.yaml). It only matters for L7
+  # policy enforcement via Envoy, and there are no CiliumNetworkPolicies
+  # here and gatewayAPI is disabled, so netkit is the one worth keeping.
 bpfClockProbe: true
 bgpControlPlane:
     enabled: true
