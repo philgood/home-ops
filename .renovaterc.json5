@@ -51,6 +51,24 @@
       matchDatasources: ["helm"],
       registryUrls: ["https://intel.github.io/helm-charts"],
     },
+    {
+      // 0.37.2's operator passes -prefix=/host to the GPU plugin while the
+      // DaemonSet it generates still mounts the host at /dev/dri and
+      // /sys/class/drm, so the plugin enumerates no devices and
+      // gpu.intel.com/i915 silently drops to 0 on every node. Pods already
+      // holding a GPU keep running, so nothing alerts until the next restart
+      // fails to schedule. Hit 2026-11-28 via #2193/#2194.
+      // Upstream: intel/intel-device-plugins-for-kubernetes#2416.
+      // The negated regex skips only 0.37.2, so 0.37.3+ flows in on its own
+      // once the fix lands -- verify gpu.intel.com/i915 is non-zero after it.
+      description: "Intel device plugins - skip 0.37.2, registers no GPUs",
+      matchDatasources: ["docker"],
+      matchPackageNames: [
+        "ghcr.io/intel/helm-charts/intel-device-plugins-operator",
+        "ghcr.io/intel/helm-charts/intel-device-plugins-gpu",
+      ],
+      allowedVersions: "!/^0\\.37\\.2$/",
+    },
 
     // -------------------------
     // Grouping rules
