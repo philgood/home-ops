@@ -1,15 +1,25 @@
 ---
 autoDirectNodeRoutes: true
 bpf:
-  # Ref: https://github.com/siderolabs/talos/issues/10002
+  # hostLegacyRouting is load-bearing on Talos, not a leftover. Talos host DNS
+  # binds its resolver to 169.254.116.108/32 on lo, and Cilium's eBPF host
+  # routing makes pods unable to reach it, which breaks external DNS.
+  # Ref: https://github.com/siderolabs/talos/issues/10002 (closed as "not
+  # planned" -- the root cause is in Cilium, so this stays indefinitely).
   hostLegacyRouting: true
-  datapathMode: netkit
+  # Do NOT set datapathMode: netkit. netkit requires eBPF host routing, so it
+  # conflicts with the line above. Cilium 1.18 accepted the pair and silently
+  # ran "Device Mode: netkit, Host: Legacy"; 1.20 rejects it at agent startup
+  # ("netkit devices cannot be used with --enable-host-legacy-routing=true")
+  # and the agent crash-loops. The chart's validate.yaml does NOT catch this,
+  # so `helm template` passes and it only fails on the node.
+  # Enabling netkit would mean dropping hostLegacyRouting and disabling Talos
+  # hostDNS forwardKubeDNSToHost -- a deliberate change, not a version bump.
   masquerade: true
   preallocateMaps: true
-  # tproxy must stay off: since 1.20 the chart rejects it alongside
-  # datapathMode=netkit (templates/validate.yaml). It only matters for L7
-  # policy enforcement via Envoy, and there are no CiliumNetworkPolicies
-  # here and gatewayAPI is disabled, so netkit is the one worth keeping.
+  # tproxy must stay off too: since 1.20 the chart rejects it alongside
+  # netkit, and it only affects L7 policy enforcement via Envoy. There are no
+  # CiliumNetworkPolicies here and cilium's gatewayAPI is disabled.
 bpfClockProbe: true
 bgpControlPlane:
     enabled: true
