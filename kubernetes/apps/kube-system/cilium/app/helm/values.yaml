@@ -96,3 +96,11 @@ securityContext:
       - SYS_RESOURCE
 socketLB:
   hostNamespaceOnly: true
+# The chart default is maxUnavailable: 2, which on a three-node cluster takes
+# two thirds of the agents down at once. Cilium taints a node whose agent is
+# not ready, so when the 1.20 bump crash-looped in #2203 it stranded 59 pods
+# across two nodes simultaneously. At 1 a bad agent costs one node: the other
+# two keep scheduling, and Ceph keeps all PGs active with one node down.
+updateStrategy:
+  rollingUpdate:
+    maxUnavailable: 1
