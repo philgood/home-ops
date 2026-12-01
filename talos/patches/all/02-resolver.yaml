@@ -8,3 +8,19 @@ nameservers:
   - address: 1.1.1.1
 searchDomains:
   disableDefault: true
+
+# Cilium's eBPF host routing cannot reach Talos' host DNS resolver. Cilium maps
+# 169.254.116.108 to identity 2 (reserved:world) and sends it out the wire
+# instead of to lo, so CoreDNS times out on every external name. Talos already
+# has the address on lo (scope host, permanent), which is not enough -- and
+# upstream is unfixed: cilium#35153 and cilium#36761 were both closed by the
+# stale bot, with "still not fixed" as of 2026-01. Ref: siderolabs/talos#10002.
+#
+# bpf.hostLegacyRouting=true was the workaround, but Cilium 1.20 refuses it
+# alongside bpf.datapathMode=netkit, and dropping netkit instead would force
+# every pod on every node to be recreated. Turning this forward off removes the
+# dependency entirely: CoreDNS resolves via the nameservers above and keeps its
+# own cache (prefetch 20, serve_stale). Cost is the shared host DNS cache.
+hostDNS:
+  enabled: true
+  forwardKubeDNSToHost: false
