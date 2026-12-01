@@ -162,20 +162,6 @@
       matchPackageNames: ["ghcr.io/siderolabs/kubelet"],
       allowedVersions: "<1.38",
     },
-    {
-      // 1.20 rejects bpf.datapathMode=netkit alongside bpf.hostLegacyRouting,
-      // and hostLegacyRouting is required here for Talos hostDNS
-      // (siderolabs/talos#10002). Dropping netkit is NOT an in-place change:
-      // the agent refuses to start while any endpoint on the node still has a
-      // netkit device, so every pod on every node must be recreated. Merging
-      // the bump on 2026-11-29 crash-looped the agents on two of three nodes
-      // and left 59 pods unschedulable, because cilium taints a node whose
-      // agent is not ready. Raise this only as planned, drained maintenance.
-      description: "Cilium - 1.20+ needs a drained netkit->veth migration",
-      matchDatasources: ["docker"],
-      matchPackageNames: ["quay.io/cilium/charts/cilium"],
-      allowedVersions: "<1.20",
-    },
 
     // -------------------------
     // Automerge rules
