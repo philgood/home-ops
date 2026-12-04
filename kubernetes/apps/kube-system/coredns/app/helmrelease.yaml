@@ -63,8 +63,25 @@ spec:
               fallthrough in-addr.arpa ip6.arpa
           - name: autopath
             parameters: "@kubernetes"
+          # policy sequential, not the default "random". /etc/resolv.conf
+          # carries two nameservers -- 172.20.24.1 (the router) and 1.1.1.1 --
+          # and narden.au is split-horizon: the internal A records exist ONLY
+          # on the router. 1.1.1.1 answers those names with an empty NOERROR,
+          # which is a valid response, so forward does not retry elsewhere and
+          # cache stores it. With random policy roughly half of all internal
+          # lookups got the empty answer and then served it from cache, which
+          # broke all 45 *.narden.au names for three days (radarr/sonarr ->
+          # prowlarr.narden.au reported "Name does not resolve").
+          #
+          # sequential always tries 172.20.24.1 first and only falls through to
+          # 1.1.1.1 if it does not respond, which keeps 1.1.1.1 as genuine
+          # failover for public names while internal names stay correct. The
+          # router is a full recursive resolver, so nothing needs 1.1.1.1 in
+          # the normal path.
           - name: forward
             parameters: . /etc/resolv.conf
+            configBlock: |-
+              policy sequential
           - name: cache
             configBlock: |-
               prefetch 20
