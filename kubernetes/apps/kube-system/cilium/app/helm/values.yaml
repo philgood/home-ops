@@ -1,21 +1,26 @@
 ---
 autoDirectNodeRoutes: true
 bpf:
-  # Ref: https://github.com/siderolabs/talos/issues/10002
-  # hostLegacyRouting is load-bearing, not a leftover. Talos host DNS binds its
-  # resolver to 169.254.116.108/32 on lo, and Cilium's eBPF host routing stops
-  # pods reaching it, which breaks external DNS. Closed upstream as "not
-  # planned" because the root cause is in Cilium, so this stays.
-  hostLegacyRouting: true
-  # netkit requires eBPF host routing, so it contradicts the line above.
-  # Cilium 1.18 accepts the pair and runs "Device Mode: netkit, Host: Legacy";
-  # 1.20 rejects it at agent startup. This is why the chart is pinned to
-  # 1.18.6 -- see the comment on the OCIRepository for what 1.20 needs.
+  # hostLegacyRouting was here to work around Cilium being unable to reach
+  # Talos' host DNS resolver: Cilium's ipcache maps 169.254.116.108 to identity
+  # 2 (reserved:world) and sends it out the wire instead of to lo, which broke
+  # external DNS for every pod. Ref: siderolabs/talos#10002 (closed
+  # not_planned), cilium/cilium#35153 and #36761 (both closed by the stale
+  # bot). The flag is gone because the dependency is gone, not because upstream
+  # fixed it -- talos/patches/all/02-resolver.yaml now sets
+  # forwardKubeDNSToHost: false, so CoreDNS resolves via the node's real
+  # nameservers and the link-local address is never in the path.
+  #
+  # netkit requires eBPF host routing, which is now unopposed. Keeping netkit
+  # is what makes this a plain version bump: switching to veth is not an
+  # in-place change (the agent refuses to start while any endpoint still has a
+  # netkit device) and would force every pod on every node to be recreated.
   datapathMode: netkit
   masquerade: true
   preallocateMaps: true
-  # tproxy is also rejected alongside netkit from 1.20 onward.
-  tproxy: true
+  # tproxy was also dropped: 1.20 rejects it alongside netkit, and nothing here
+  # needs it -- there are zero CiliumNetworkPolicies cluster-wide, so no L7
+  # rules, and enable-xt-socket-fallback is already true.
 bpfClockProbe: true
 bgpControlPlane:
     enabled: true
@@ -91,3 +96,11 @@ securityContext:
       - SYS_RESOURCE
 socketLB:
   hostNamespaceOnly: true
+# The chart default is maxUnavailable: 2, which on a three-node cluster takes
+# two thirds of the agents down at once. Cilium taints a node whose agent is
+# not ready, so when the 1.20 bump crash-looped in #2203 it stranded 59 pods
+# across two nodes simultaneously. At 1 a bad agent costs one node: the other
+# two keep scheduling, and Ceph keeps all PGs active with one node down.
+updateStrategy:
+  rollingUpdate:
+    maxUnavailable: 1
