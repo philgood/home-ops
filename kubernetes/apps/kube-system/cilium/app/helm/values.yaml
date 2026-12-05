@@ -95,7 +95,39 @@ securityContext:
       - SYS_ADMIN
       - SYS_RESOURCE
 socketLB:
-  hostNamespaceOnly: true
+  # Was true, which combined with netkit + endpointRoutes to hit
+  # cilium/cilium#47913: ingress policy is enforced twice, and the second pass
+  # runs after rev-DNAT, so a service reply no longer matches its conntrack
+  # entry and is judged a new inbound flow. Any pod with an INGRESS
+  # NetworkPolicy therefore dropped replies from a service backend on its own
+  # node -- cross-node backends were fine, which is what hid it.
+  #
+  # It surfaced when the 2026-12-05 reboots moved CoreDNS from charlie+bravo to
+  # alpha+charlie: the Flux controllers live on alpha and flux-system has an
+  # ingress policy, so half of every DNS query (the half load-balanced to the
+  # now-local CoreDNS) lost its answer, and the HelmReleases flapped on
+  # "failed to download archive: context deadline exceeded". Measured with an
+  # identical busybox pod, 300 lookups: flux-system/alpha 156 ok / 144 bad,
+  # flux-system/bravo (no local CoreDNS) 120/120, default/alpha (no netpol)
+  # 200/200. The one-shot diagnostic is
+  # cilium_drop_count_total{reason="Policy denied",direction="INGRESS"} --
+  # it followed CoreDNS from charlie to alpha at 02:34Z to the minute.
+  #
+  # Both upstream fixes are closed unmerged (#47914, #50178), so there is no
+  # release to wait for. This is the workaround confirmed in that thread by a
+  # reporter on the same stack (Talos 1.14, kernel 6.18, netkit, endpoint
+  # routes, native + DSR + maglev). It only changes where the bpf_sock hooks
+  # attach: no pod recreation and no drain, unlike netkit -> veth. Do NOT reach
+  # for endpointRoutes: false instead -- Cilium expects that flag fixed for the
+  # life of a deployment.
+  #
+  # Tailscale asks for hostNamespaceOnly, but only to expose a Service as a
+  # Tailscale LoadBalancer, via the tailscale.com/expose annotation, or a
+  # Connector advertising the SERVICE CIDR. None are used here: app-connector
+  # is a subnet router for LAN CIDRs, exit-node is an exit node, and evcc is a
+  # Tailscale Ingress (a userspace proxy). Forwarded traffic never passes
+  # through socket hooks, so only pod-originated connections change.
+  hostNamespaceOnly: false
 # The chart default is maxUnavailable: 2, which on a three-node cluster takes
 # two thirds of the agents down at once. Cilium taints a node whose agent is
 # not ready, so when the 1.20 bump crash-looped in #2203 it stranded 59 pods
