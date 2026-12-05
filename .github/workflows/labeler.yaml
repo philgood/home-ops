@@ -4,7 +4,25 @@ name: "Labeler"
 
 on:
   workflow_dispatch:
-  pull_request_target:
+  # pull_request, not pull_request_target. GitHub started blocking
+  # pull_request_target on public repos by default between 2026-12-02 and
+  # 2026-12-03 -- every run since has been a startup_failure with "GitHub
+  # restricts `pull_request_target` on public repositories by default. To allow
+  # the event trigger, configure an Actions policy."
+  # (https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target)
+  # Nothing in this repo changed; the last success was 2026-12-02T02:44Z and
+  # the first failure 2026-12-03T01:56Z, with no commits in between.
+  #
+  # pull_request_target exists so a workflow can get a write token on a PR from
+  # a FORK, which is also why it is dangerous. Every PR here comes from a branch
+  # in this repo (0 of the last 100 were from a fork; authors are renovate[bot]
+  # and philgood), so GITHUB_TOKEN is already writable under pull_request and
+  # the labeler works unchanged. Flate already runs this way.
+  #
+  # Opting back in via the Actions policy would also work, but it re-enables the
+  # trigger GitHub just restricted for good reason, to buy something this repo
+  # does not use.
+  pull_request:
     branches: ["main"]
 
 jobs:
