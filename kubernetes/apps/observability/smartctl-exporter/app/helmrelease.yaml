@@ -24,5 +24,14 @@ spec:
     serviceMonitor:
       enabled: true
       relabelings:
+        # Without this the only host identifier on a sample is `instance`,
+        # which is the exporter pod's IP. Pod IPs change on every reschedule,
+        # so a series cannot be followed across one and a firing
+        # SmartDeviceHighTemperature says only "10.42.1.171:9633" -- naming the
+        # node means mapping that IP by hand, and it is already wrong by the
+        # time anyone reads a page from yesterday. Same pattern as the
+        # drm-exporter ServiceMonitor.
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
         - action: labeldrop
           regex: (pod)
