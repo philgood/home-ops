@@ -13,9 +13,9 @@
     - Cloudflare:
         - icon: cloudflare.png
           href: "https://dash.cloudflare.com/"
-    - Akeyless:
-        - icon: mdi-key
-          href: "https://console.akeyless.io/"
+    - Doppler:
+        - icon: doppler.png
+          href: "https://dashboard.doppler.com/"
     - UniFi:
         - icon: unifi.png
           href: "https://unifi.ui.com/"

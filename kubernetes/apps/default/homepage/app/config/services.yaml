@@ -25,7 +25,7 @@
         icon: jellyseerr.png
         description: Media requests
         widget:
-          type: jellyseerr
+          type: seerr
           url: http://seerr.media
           key: "{{HOMEPAGE_VAR_SEERR_TOKEN}}"
 
@@ -58,6 +58,10 @@
         href: https://slskd.${SECRET_DOMAIN}
         icon: mdi-account-music
         description: Soulseek client
+    - Slskd Files:
+        href: https://slskd-files.${SECRET_DOMAIN}
+        icon: filebrowser.png
+        description: Browse slskd downloads
 
 - Downloads:
     - Autobrr:
@@ -66,8 +70,8 @@
         description: Download automation
     - Qui:
         href: https://qui.${SECRET_DOMAIN}
-        icon: autobrr.png
-        description: Autobrr dashboard
+        icon: qui.png
+        description: qBittorrent web UI
     - Prowlarr:
         href: https://prowlarr.${SECRET_DOMAIN}
         icon: prowlarr.png
@@ -110,6 +114,14 @@
         href: https://evcc.${SECRET_DOMAIN}
         icon: evcc.png
         description: EV charging control
+    - HA Config Editor:
+        href: https://hass-code.${SECRET_DOMAIN}
+        icon: code-server.png
+        description: VS Code for the HA config
+    - mmWave Configurator:
+        href: https://hass-mmwave.${SECRET_DOMAIN}
+        icon: mdi-motion-sensor
+        description: Everything Presence sensor setup
 
 - Productivity:
     - Paperless:
@@ -140,6 +152,10 @@
         href: https://spoolman.${SECRET_DOMAIN}
         icon: spoolman.png
         description: Filament spool tracker
+    - Obico:
+        href: https://obico.${SECRET_DOMAIN}
+        icon: obico.png
+        description: 3D print monitoring
 
 - Observability:
     - Grafana:
@@ -158,20 +174,59 @@
         widget:
           type: gatus
           url: http://gatus.observability:8080
+    - Prometheus:
+        href: https://prometheus.${SECRET_DOMAIN}
+        icon: prometheus.png
+        description: Metrics and alert rules
+        widget:
+          type: prometheus
+          url: http://kube-prometheus-stack-prometheus.observability:9090
+    - Alertmanager:
+        href: https://alertmanager.${SECRET_DOMAIN}
+        icon: alertmanager.png
+        description: Alert routing and silences
+    - VictoriaLogs:
+        href: https://victoria-logs.${SECRET_DOMAIN}
+        icon: victorialogs.png
+        description: Log search
     - Scrutiny:
         href: https://scrutiny.${SECRET_DOMAIN}
         icon: scrutiny.png
         description: Drive health monitoring
+        widget:
+          type: scrutiny
+          url: http://scrutiny.observability:8080
     - Teslamate:
         href: https://teslamate.${SECRET_DOMAIN}
         icon: teslamate.png
         description: Tesla data logger
+    - Apprise:
+        href: https://apprise.${SECRET_DOMAIN}
+        icon: apprise.png
+        description: Notification gateway
 
 - Infrastructure:
     - Pocket ID:
         href: https://id.${SECRET_DOMAIN}
         icon: pocket-id.png
         description: OIDC identity provider
+    - Rook Ceph:
+        href: https://rook.${SECRET_DOMAIN}
+        icon: rook.png
+        description: Ceph cluster dashboard
+    - Kite:
+        # kite.png does not exist in dashboard-icons (404); kubernetes.png does
+        href: https://kite.${SECRET_DOMAIN}
+        icon: kubernetes.png
+        description: Kubernetes dashboard
+    - Syncthing:
+        href: https://sync.${SECRET_DOMAIN}
+        icon: syncthing.png
+        description: File synchronisation
+    - Konflate:
+        href: https://konflate.${SECRET_DOMAIN}
+        icon: konflate.png
+        description: Pull request review
     - Kopia:
         href: https://kopia.${SECRET_DOMAIN}
         icon: kopia.png
@@ -181,7 +236,9 @@
           url: http://kopia.storage
           username: admin
           password: "{{HOMEPAGE_VAR_KOPIA_PASSWORD}}"
+    # NOT s3.${SECRET_DOMAIN} -- that route points at garage:3903, the admin
+    # API, which 302s and serves no HTML. The web UI is garage-webui:3909.
     - Garage:
-        href: https://s3.${SECRET_DOMAIN}
-        icon: mdi-bucket
-        description: S3-compatible object storage
+        href: https://garage.${SECRET_DOMAIN}
+        icon: garage.png
+        description: S3 object storage
