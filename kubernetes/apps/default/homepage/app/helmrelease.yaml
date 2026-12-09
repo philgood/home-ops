@@ -69,6 +69,14 @@ spec:
             namespace: network
             sectionName: https
     persistence:
+      # homepage mkdir's /app/config/logs at boot, but /app/config comes from the
+      # image as root:root 0755 and the container runs as uid 1000 -- without
+      # this it logs "EACCES: permission denied, mkdir '/app/config/logs'" on
+      # every render (39 times in a 400-line tail).
+      logs:
+        type: emptyDir
+        globalMounts:
+          - path: /app/config/logs
       config:
         type: configMap
         name: homepage-config
