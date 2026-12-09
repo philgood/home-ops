@@ -99,7 +99,7 @@ spec:
           gotenberg:
             image:
               repository: gotenberg/gotenberg
-              tag: 9.12.0
+              tag: 9.13.0
               pullPolicy: IfNotPresent
             ports:
               - containerPort: 3000
