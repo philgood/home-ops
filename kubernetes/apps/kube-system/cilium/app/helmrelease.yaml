@@ -29,9 +29,12 @@ spec:
     kind: OCIRepository
     name: cilium
   interval: 1h
+  # Every value comes from the cilium-values ConfigMap (./helm/values.yaml).
+  # Do NOT add an inline `values:` block here: Flux merges valuesFrom first and
+  # then layers spec.values on top, so anything inline silently overrides the
+  # values file. A `values: {hubble: {enabled: false}}` stanza lived here and
+  # did exactly that -- it beat hubble.enabled in the ConfigMap, leaving relay
+  # enabled with hubble disabled, which the chart rejects outright.
   valuesFrom:
     - kind: ConfigMap
       name: cilium-values
-  values:
-    hubble:
-      enabled: false
