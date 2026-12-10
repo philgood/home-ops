@@ -28,7 +28,13 @@ cni:
   # Required for pairing with Multus CNI
   exclusive: false
 cgroup:
-  automount:
+  # autoMount, NOT automount. The lowercase spelling is not a chart key, so it
+  # was silently ignored and the default (true) applied -- confirmed by the
+  # mount-cgroup init container being present in the DaemonSet. Talos already
+  # mounts cgroup2 at /sys/fs/cgroup (verified: `mount | grep cgroup` on an
+  # agent shows "cgroup on /sys/fs/cgroup type cgroup2"), so cilium was doing a
+  # privileged mount it does not need.
+  autoMount:
     enabled: false
   hostRoot: /sys/fs/cgroup
 # NOTE: devices might need to be set if you have more than one active NIC on your hosts
@@ -45,7 +51,27 @@ envoy:
 gatewayAPI:
   enabled: false
 hubble:
-  enabled: false
+  # Was false. Turned on after a week of diagnosing a same-node policy drop
+  # (cilium/cilium#47913) by hand with `cilium-dbg monitor --type drop` on each
+  # agent plus a per-node cilium_drop_count_total breakdown. Hubble shows that
+  # as a flow with a verdict and both identities, which is the difference
+  # between an afternoon and a minute.
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+  eventBufferCapacity: "65535"
+  metrics:
+    enabled:
+      - drop:labelsContext=source_namespace,destination_namespace;sourceContext=app|reserved-identity;destinationContext=app|reserved-identity
+      - flow:labelsContext=source_namespace,destination_namespace;sourceContext=app|reserved-identity;destinationContext=app|reserved-identity
+      - dns:labelsContext=source_namespace,destination_namespace;query=true
+      - tcp:labelsContext=source_namespace,destination_namespace;sourceContext=app|reserved-identity;destinationContext=app|reserved-identity
+    serviceMonitor:
+      enabled: true
+    dashboards:
+      enabled: true
 ipam:
   mode: kubernetes
 ipv4NativeRoutingCIDR: "10.42.0.0/16"
@@ -55,8 +81,19 @@ kubeProxyReplacement: true
 kubeProxyReplacementHealthzBindAddr: 0.0.0.0:10256
 l2announcements:
   enabled: false
+# algorithm and mode used to live under l2announcements, which has neither key,
+# so both were dropped on the floor: cilium-config had bpf-lb-algorithm and
+# bpf-lb-mode <NOT SET> and the datapath ran the defaults (random selection,
+# SNAT) for however long that block has been there.
+#
+# Only algorithm is restored here. maglev is a consistent-hash backend table --
+# it changes which backend a flow picks, not how the reply is routed, so it is
+# safe to turn on under load. mode: dsr is deliberately NOT set: it changes the
+# return path, and this cluster has just come out of a netkit + endpointRoutes
+# + socketLB migration that took three reverts. Do DSR on its own, after this
+# has bedded in, and watch Envoy Gateway when you do.
+loadBalancer:
   algorithm: maglev
-  mode: "dsr"
 localRedirectPolicy: true
 operator:
   dashboards:
