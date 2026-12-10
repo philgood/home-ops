@@ -8,11 +8,59 @@ spec:
   groups:
     - name: smartctl-exporter.rules
       rules:
+        # A flat 60 degC fired constantly on charlie/nvme0, which runs a 24h
+        # avg of 63 and peaks at 70 -- all of it well inside the drive's own
+        # declared limits (op_limit_max 77, critical_limit_max 85). It was
+        # alerting critical on a healthy drive.
+        #
+        # These two rules compare each drive against the limits it reports
+        # itself, so the number is never guessed. The NAS drives (1 nvme +
+        # 5 spinners) publish no op_limit_max at all, so a bare join would
+        # silently drop them -- hence the `unless` half, which falls back to
+        # flat thresholds for exactly those six.
+        #
+        # Thresholds this produces today: alpha/bravo/charlie nvme0 warn at 72
+        # and page at 77; nvme1 warn at 81, page at 86; the NAS drives warn at
+        # 55 and page at 60. charlie/nvme0's 24h peak of 70 sits 2 degC under
+        # its warn line, so a real deterioration there still gets caught.
         - alert: SmartDeviceHighTemperature
-          expr: smartctl_device_temperature{temperature_type="current"} > 60
+          expr: |-
+            (
+              smartctl_device_temperature{temperature_type="current"} + 5
+                >= on(instance, device) group_left
+              smartctl_device_temperature{temperature_type="op_limit_max"}
+            )
+            or
+            (
+              (
+                smartctl_device_temperature{temperature_type="current"}
+                  unless on(instance, device)
+                smartctl_device_temperature{temperature_type="op_limit_max"}
+              ) > 55
+            )
+          for: 15m
+          annotations:
+            summary: Drive {{ $labels.device }} on {{ $labels.instance }} is {{ $value }}°C, near its operating limit
+          labels:
+            severity: warning
+        - alert: SmartDeviceCriticalTemperature
+          expr: |-
+            (
+              smartctl_device_temperature{temperature_type="current"}
+                >= on(instance, device) group_left
+              smartctl_device_temperature{temperature_type="op_limit_max"}
+            )
+            or
+            (
+              (
+                smartctl_device_temperature{temperature_type="current"}
+                  unless on(instance, device)
+                smartctl_device_temperature{temperature_type="op_limit_max"}
+              ) > 60
+            )
           for: 5m
           annotations:
-            summary: Drive {{ $labels.device }} on {{ $labels.instance }} temperature is {{ $value }}°C
+            summary: Drive {{ $labels.device }} on {{ $labels.instance }} is {{ $value }}°C, at or past its operating limit
           labels:
             severity: critical
         - alert: SmartDeviceTestFailed
