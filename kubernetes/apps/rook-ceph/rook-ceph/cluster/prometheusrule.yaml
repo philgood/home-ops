@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rook-ceph-mon-failover
+spec:
+  groups:
+    - name: rook-ceph-mon-failover.rules
+      rules:
+        # Rook's bundled CephMonDown and CephMonDownQuorumAtRisk both fire at
+        # for: 30s. On a cluster where failover works, they clear a couple of
+        # minutes later when Rook replaces the mon, so a human learns to read
+        # them as "it blipped, it will heal".
+        #
+        # Failover cannot work here. network.provider: host makes Rook refuse
+        # to stop a sick mon before its replacement is up ("a new mon cannot be
+        # started on the same node"), so the replacement has to go to another
+        # node -- and mon anti-affinity on a 3-node, 3-mon cluster says there
+        # is nowhere to put it. Rook retries the canary roughly every 45s,
+        # forever, and never escalates.
+        #
+        # So a mon that is still out after 20 minutes is not a blip that needs
+        # more patience: it is a deadlock that will sit there until someone
+        # intervenes. On 2026-12-06 mon.h sat out of quorum for 28 hours,
+        # indistinguishable from a 30-second blip except by its age.
+        #
+        # Deliberately NOT fixed by dropping network.provider: host -- that
+        # would restore failover but also break addressRanges, which pins Ceph
+        # replication to the 169.254.255.0/24 Thunderbolt mesh. The trade was
+        # made knowingly; this alert is the compensating control.
+        - alert: RookMonFailoverDeadlocked
+          expr: ceph_mon_quorum_status == 0
+          for: 20m
+          annotations:
+            summary: >-
+              {{ $labels.ceph_daemon }} has been out of quorum for 20m and Rook
+              cannot replace it on this cluster -- manual intervention needed
+            description: >-
+              Rook's mon failover is structurally impossible here (host
+              networking + 3 nodes + 3 mons), so this will not self-heal.
+              Check whether the mon store is corrupt:
+              `kubectl -n rook-ceph logs deploy/rook-ceph-mon-{{ $labels.ceph_daemon }}`.
+              If it aborts in Monitor::preinit the store is unrecoverable and
+              must be rebuilt -- scale the operator and the mon to 0, move
+              /var/lib/rook/mon-<id>/data aside on the host, scale back up, and
+              delete any leftover rook-ceph-mon-<next>-canary DEPLOYMENT, which
+              otherwise holds host port 3300 and leaves the real mon Pending.
+          labels:
+            severity: critical
+        # Direct fingerprint of the deadlock itself. Rook creates canary
+        # deployments routinely to test mon placement and tears them down
+        # again within seconds, so a canary existing is normal -- one that
+        # cannot become available for 15 minutes means the retry loop is
+        # running and losing. This catches the deadlock even when quorum is
+        # still technically intact, i.e. before the cluster is at risk.
+        - alert: RookMonCanaryStuck
+          expr: kube_deployment_status_replicas_unavailable{namespace="rook-ceph", deployment=~"rook-ceph-mon-.+-canary"} > 0
+          for: 15m
+          annotations:
+            summary: >-
+              Mon canary {{ $labels.deployment }} has been unschedulable for
+              15m -- Rook is looping on a mon replacement it cannot place
+            description: >-
+              Usually means a mon is down and Rook is retrying a replacement
+              that anti-affinity will never allow. Check
+              `kubectl -n rook-ceph get deploy -l app=rook-ceph-mon` and
+              `kubectl -n rook-ceph get pods -o wide | grep canary`.
+          labels:
+            severity: warning
