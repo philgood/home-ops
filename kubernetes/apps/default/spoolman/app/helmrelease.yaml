@@ -35,6 +35,7 @@ spec:
             env:
               TZ: Australia/Sydney
               SPOOLMAN_PORT: &port 8000
+              SPOOLMAN_CORS_ORIGIN: *
             probes:
               liveness: &probes
                 enabled: true
