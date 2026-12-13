@@ -1,0 +1,121 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrole_v1.json
+# Permissions for the tibuntu/homeassistant-kubernetes integration.
+#
+# This is upstream's `mode: full` permission set (chart/templates/clusterrole.yaml
+# plus the rbac.writeRules helper, writeNamespaces=["*"]), transcribed into this
+# repo's own rbac.yaml convention rather than installed from their OCI chart, so
+# Flux owns it and it shows up in a diff like everything else.
+#
+# When the integration gains features upstream adds rules here, so re-check
+# chart/templates/clusterrole.yaml on a major version bump. Their docs/RBAC.md
+# names the feature behind every verb.
+#
+# NOTE: this grants cluster-wide write. Home Assistant can scale, restart and
+# delete workloads, delete pods and jobs, and cordon or drain nodes. Chosen
+# deliberately over the read-only subset to get the panel's control surface.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: &app home-assistant
+  labels:
+    app.kubernetes.io/instance: *app
+    app.kubernetes.io/name: *app
+rules:
+  # --- Monitoring: read + Watch API ---
+  # pods: `get` is the pod detail dialog in the sidebar panel
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  # events: Cluster Events platform + events in the pod detail dialog
+  - apiGroups: [""]
+    resources: [nodes, services, events]
+    verbs: [list, watch]
+  # namespaces: namespace selection in the config flow
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [list, watch]
+  # cronjobs: `get` reads the job template when a CronJob is triggered
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [list, watch]
+  # Gateway API and cert-manager are both installed here. The TLS Secrets behind
+  # a Certificate are never read -- there is no secrets rule in this role.
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [list, watch]
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [list, watch]
+  # HPA detection: the scale guard refuses to set a replica count the HPA would
+  # revert, which needs to see the HPA first.
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [list, watch]
+  # CPU and memory usage. metrics-server is in kube-system.
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, pods]
+    verbs: [list]
+
+  # --- Node control: cordon/uncordon. Nodes are not namespaced. ---
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [patch]
+
+  # --- Control of namespaced resources ---
+  # Pod deletion from the sidebar panel
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [delete]
+  # drain_node service -- evicts through the Eviction API, which honours PDBs
+  # server-side, so no policy/v1 rule is needed.
+  - apiGroups: [""]
+    resources: [pods/eviction]
+    verbs: [create]
+  # Pod log snapshots in the sidebar panel. Logs can contain secrets; the
+  # feature is opt-in and off by default (Configure > Enable pod logs).
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  # Rollout restart
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [patch]
+  # Scaling: the workload switches and the replica number entities
+  - apiGroups: [apps]
+    resources: [deployments/scale, statefulsets/scale]
+    verbs: [patch]
+  # CronJob suspend/resume
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    verbs: [patch]
+  # CronJob triggering creates a Job; Job deletion cascades to its pods
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create, delete]
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/rbac.authorization.k8s.io/clusterrolebinding_v1.json
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: &app home-assistant
+  labels:
+    app.kubernetes.io/instance: *app
+    app.kubernetes.io/name: *app
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: *app
+subjects:
+  - kind: ServiceAccount
+    name: *app
+    namespace: automation

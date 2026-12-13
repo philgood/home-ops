@@ -19,6 +19,12 @@ spec:
       retries: 3
   values:
     defaultPodOptions:
+      # The kubernetes integration (tibuntu/homeassistant-kubernetes) reads the
+      # projected ServiceAccount token from /var/run/secrets to auto-fill the
+      # config flow and to re-read the token as it rotates. The chart defaults
+      # this to false, which left the pod with no token at all. See ./rbac.yaml
+      # for what the token is allowed to do.
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 568

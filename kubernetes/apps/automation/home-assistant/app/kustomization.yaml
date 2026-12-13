@@ -5,6 +5,7 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./podmonitor.yaml
+  - ./rbac.yaml
 components:
   - ../../../../components/volsync
 generatorOptions:
