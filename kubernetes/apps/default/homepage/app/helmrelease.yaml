@@ -47,6 +47,15 @@ spec:
               limits:
                 memory: 512Mi
     defaultPodOptions:
+      # ./config/kubernetes.yaml sets `mode: cluster`, so the resources and
+      # kubernetes widgets authenticate with the projected ServiceAccount token
+      # at /var/run/secrets/kubernetes.io/serviceaccount. The chart defaults this
+      # to false, so that path did not exist in the container and the widgets
+      # failed ("<ingress-list> Error getting ingresses: NaN undefined undefined")
+      # despite ./rbac.yaml granting the right reads. Setting serviceAccount
+      # .identifier alone is not enough -- it names the account without mounting
+      # its token.
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
