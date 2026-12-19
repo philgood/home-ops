@@ -34,4 +34,4 @@ spec:
     global:
       images:
         envoyGateway:
-          image: mirror.gcr.io/envoyproxy/gateway-dev:latest@sha256:2f782e6d03572a630eb4219296ccbd810ac2159c468b464d91376cbada3a0d12
+          image: mirror.gcr.io/envoyproxy/gateway-dev:latest@sha256:ddbdd96a462bd70b4a4e1a1845b64ab5426e9be4df6857b8f51c2c5f1edf11f2
