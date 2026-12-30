@@ -40,7 +40,7 @@ spec:
           app:
             image:
               repository: docker.io/everythingsmarthome/everything-presence-mmwave-configurator
-              tag: 2.2.10@sha256:62cad32c09ac2cd5ecbf701ec360a0f6de7470735c72b14963bc41122b6a2262
+              tag: 2.2.11@sha256:290810442b405a895c24c161b53317b19d0fa15976c80554a4abfa92abb032f0
             env:
               TZ: Australia/Sydney
               HA_BASE_URL: http://home-assistant.automation.svc.cluster.local:8123
