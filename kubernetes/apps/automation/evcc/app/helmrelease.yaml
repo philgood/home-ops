@@ -17,7 +17,7 @@ spec:
           app:
             image:
               repository: docker.io/evcc/evcc
-              tag: 0.321.1@sha256:4ab9d053d1628fa7df7f4be1b564554596482e6069b613f9b0205a07b30958f6
+              tag: 0.322.0@sha256:89a7d4f83caf648b7fc524896e8064d1c53ea48193acbcd224e9c431de57ead0
             env:
               TZ: Australia/Sydney
               EVCC_NETWORK_URI: "https://evcc.narden.au"
